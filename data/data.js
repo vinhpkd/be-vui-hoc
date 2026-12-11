@@ -204,7 +204,7 @@ window.GAME_DATA = {
     /* ================= TIẾNG VIỆT — THÀNH NGỮ, TỤC NGỮ ================= */
     { m: "thanh-ngu", g: [2, 3], b: "Uống nước nhớ ___", a: "nguồn", w: ["sông", "giếng"], src: "Đề KT cuối HK1 TV 2" },
     { m: "thanh-ngu", g: [2, 3], b: "Kính trên nhường ___", a: "dưới", w: ["bạn", "em"], src: "Đề KT cuối HK1 TV 2" },
-    { m: "thanh-ngu", g: [2, 3], b: "Anh em như thể ___ ___", a: "tay chân", w: ["chân tay", "bạn bè"], src: "Đề KT cuối HK1 TV 2" },
+    { m: "thanh-ngu", g: [2, 3], b: "Anh em như thể ___ ___", a: "tay chân", w: ["anh chị", "bạn bè"], src: "Đề KT cuối HK1 TV 2" },
     { m: "thanh-ngu", g: [2, 3], b: "Tôn sư ___ ___", a: "trọng đạo", w: ["học đạo", "trọng nghĩa"], src: "Đề KT cuối HK1 TV 2" },
     { m: "thanh-ngu", g: [2, 3], b: "Ăn quả nhớ kẻ ___ cây", a: "trồng", w: ["hái", "tưới"] },
     { m: "thanh-ngu", g: 3, b: "Có công mài sắt, có ngày nên ___", a: "kim", w: ["dao", "đinh"] },
@@ -218,7 +218,6 @@ window.GAME_DATA = {
 
     /* ================= TIẾNG VIỆT — TỪ TRÁI NGHĨA / ĐỒNG NGHĨA ================= */
     { m: "trai-nghia", g: 2, q: "Từ trái nghĩa với “rộng” là:", a: "hẹp", w: ["dài", "to"], src: "Đề KT cuối HK1 TV 2" },
-    { m: "trai-nghia", g: 2, q: "Từ trái nghĩa với “lụi tàn” là:", a: "tươi tắn", w: ["héo úa", "khô héo"], src: "Đề KT cuối HK1 TV 2" },
     { m: "trai-nghia", g: 2, q: "Từ trái nghĩa với “cao” là:", a: "thấp", w: ["to", "xa"] },
     { m: "trai-nghia", g: 2, q: "Từ trái nghĩa với “nhanh” là:", a: "chậm", w: ["vội", "mạnh"] },
     { m: "trai-nghia", g: 2, q: "Từ trái nghĩa với “sạch” là:", a: "bẩn", w: ["đẹp", "mới"] },
@@ -228,7 +227,7 @@ window.GAME_DATA = {
     { m: "trai-nghia", g: 4, q: "Từ cùng nghĩa với “siêng năng” là:", a: "chăm chỉ", w: ["lười nhác", "vui vẻ"] },
     { m: "trai-nghia", g: 4, q: "Từ cùng nghĩa với “to lớn” là:", a: "khổng lồ", w: ["nhỏ bé", "tí hon"] },
     { m: "trai-nghia", g: 5, q: "Từ đồng nghĩa với “Tổ quốc” là:", a: "đất nước", w: ["làng xóm", "gia đình"] },
-    { m: "trai-nghia", g: 5, q: "Từ đồng nghĩa với “hạnh phúc” là:", a: "sung sướng", w: ["buồn bã", "bất hạnh"] },
+    { m: "trai-nghia", g: 5, q: "Từ đồng nghĩa với “xinh đẹp” là:", a: "xinh xắn", w: ["xấu xí", "to lớn"] },
 
     /* ================= TIẾNG VIỆT — CHỌN TỪ VIẾT ĐÚNG (mẫu) ================= */
     { m: "chinh-ta", g: 2, a: "sạch sẽ", w: ["xạch xẽ", "sạch xẽ"] },

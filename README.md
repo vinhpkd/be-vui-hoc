@@ -14,7 +14,7 @@ Web chạy được trên máy tính và điện thoại, cài được như app
 8 trò Toán đầu tự sinh câu hỏi mới mỗi lượt theo chương trình từng lớp (lớp 1: cộng trừ trong 10 và trong 100 không nhớ; lớp 2: có nhớ trong 100, bảng nhân chia 2, 5; lớp 3: bảng nhân chia 2–9, số đến 1000; lớp 4: số lớn, phân số cùng mẫu; lớp 5: số thập phân). Các trò còn lại lấy từ ngân hàng câu hỏi.
 
 ## Ngân hàng câu hỏi
-- `data/data.js`: khoảng 300 câu. Câu có ghi "Nguồn: Đề HK1…" được lấy từ đề thi bạn gửi (đáp án đã kiểm tra lại); câu không ghi nguồn là câu soạn thêm bám theo chương trình.
+- `data/data.js` (khoảng 300 câu) và `data/bo-sung.js` (khoảng 860 câu, tạo bằng `node tools/sinh-cau-hoi.mjs`) — tổng hơn 1 100 câu, mỗi trò chơi có từ 50 câu trở lên. Mỗi lượt chơi bốc ngẫu nhiên 10 câu, ưu tiên câu bé chưa gặp; chơi hết mới quay vòng lại. Câu có ghi "Nguồn: Đề HK1…" được lấy từ đề thi bạn gửi (đáp án đã kiểm tra lại); câu không ghi nguồn là câu soạn thêm bám theo chương trình.
 - Thêm câu mới không cần biết lập trình: điền vào `mau-du-lieu.csv` (mở bằng Excel/Google Sheets, lưu dạng CSV UTF-8), rồi chạy `node tools/csv-sang-data.mjs mau-du-lieu.csv` → câu hỏi được ghi vào `data/them.js`.
 
 ### Các cột trong file CSV

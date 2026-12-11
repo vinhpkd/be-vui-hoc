@@ -38,7 +38,25 @@
   /* ---------- Dữ liệu ---------- */
   const inGrade = (item, g) => (Array.isArray(item.g) ? g >= item.g[0] && g <= item.g[1] : item.g === g);
   const gradeOf = (item) => (item.p && D.passages[item.p] ? D.passages[item.p].g : item.g);
-  const itemsFor = (modeId, g) => D.questions.filter((q) => q.m === modeId && inGrade({ g: gradeOf(q) }, g));
+  const qid = (q) => JSON.stringify([q.m, q.p, q.q, q.b, q.e, q.a, q.t]);
+  function itemsFor(modeId, g) {
+    const seenIds = new Set();
+    return D.questions.filter((q) => {
+      if (q.m !== modeId || !inGrade({ g: gradeOf(q) }, g)) return false;
+      const k = qid(q); if (seenIds.has(k)) return false; seenIds.add(k); return true;
+    });
+  }
+  // Xoay vòng: ưu tiên câu chưa chơi; khi đã chơi hết thì bắt đầu vòng mới
+  function pickFresh(key, list, n, idOf) {
+    const all = store.get("seen", {});
+    const seen = new Set(all[key] || []);
+    const fresh = list.filter((x) => !seen.has(idOf(x)));
+    let picked;
+    if (fresh.length >= n) { picked = shuffle(fresh).slice(0, n); picked.forEach((x) => seen.add(idOf(x))); all[key] = [...seen]; }
+    else { const fill = shuffle(list.filter((x) => seen.has(idOf(x)))).slice(0, n - fresh.length); picked = shuffle([...fresh, ...fill]); all[key] = fill.map(idOf); }
+    store.set("seen", all);
+    return picked;
+  }
 
   function available(m, g) {
     if (m.id === "lat-the") return g <= 2 && pairSource(g).length >= 4;
@@ -66,13 +84,11 @@
     if (m.build) return m.build(g);
     let items = itemsFor(m.id, g);
     if (m.passage) {
-      const ids = shuffle([...new Set(items.map((i) => i.p))]);
-      const last = store.get("lastPassage", "");
-      const pid = ids.find((i) => i !== last) || ids[0];
-      store.set("lastPassage", pid);
+      const ids = [...new Set(items.map((i) => i.p))];
+      const pid = pickFresh(`${m.id}|${g}`, ids, 1, (x) => x)[0];
       return items.filter((i) => i.p === pid).map((i) => toQuestion(i, m));
     }
-    return shuffle(items).slice(0, 10).map((i) => toQuestion(i, m));
+    return pickFresh(`${m.id}|${g}`, items, 10, qid).map((i) => toQuestion(i, m));
   }
 
   /* ---------- Sao & tiến độ ---------- */
