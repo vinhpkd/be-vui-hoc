@@ -188,6 +188,7 @@
     { id: "sap-xep-cau", subject: "tv", name: "Sắp xếp câu", icon: "🧩", color: "#e76f51", desc: "Xếp các từ thành câu đúng", data: true, defaultQ: "Xếp các từ thành câu đúng" },
     { id: "cau-do", subject: "tv", name: "Giải câu đố", icon: "❓", color: "#8338ec", desc: "Đoán con vật, đồ vật, cây cối", data: true },
     { id: "thanh-ngu", subject: "tv", name: "Thành ngữ, tục ngữ", icon: "🎋", color: "#073b4c", desc: "Điền từ còn thiếu", data: true, defaultQ: "Điền từ còn thiếu" },
+    { id: "ltvc", subject: "tv", name: "Luyện từ và câu", icon: "🔍", color: "#8338ec", desc: "So sánh, kiểu câu, từ loại, chủ ngữ – vị ngữ…", data: true },
     { id: "trai-nghia", subject: "tv", name: "Trái nghĩa, đồng nghĩa", icon: "↔️", color: "#e63946", desc: "Tìm từ có nghĩa trái ngược/giống nhau", data: true },
     { id: "lat-the", subject: "tv", name: "Nối hình với chữ", icon: "🃏", color: "#3a86ff", desc: "Nối hình với tiếng đúng", grades: [1, 2], build: null }
   ];

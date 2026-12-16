@@ -11,7 +11,29 @@
     get(k, d) { try { const v = JSON.parse(localStorage.getItem("bvh_" + k)); return v ?? d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("bvh_" + k, JSON.stringify(v)); } catch (e) {} }
   };
-  const S = { grade: store.get("grade", 1), subject: store.get("subject", "toan"), muted: store.get("muted", false) };
+  const S = { grade: store.get("grade", 1), subject: store.get("subject", "toan"), muted: store.get("muted", false), player: store.get("player", "") };
+  // Dữ liệu riêng của từng người chơi (sao, câu đã gặp)
+  const pstore = { get: (k, d) => store.get(`${k}@${S.player}`, d), set: (k, v) => store.set(`${k}@${S.player}`, v) };
+
+  /* ---------- Bảng xếp hạng ----------
+     Mặc định lưu trên máy này. Muốn bảng chung qua mạng: thay Board.add / Board.list
+     bằng lệnh gọi tới máy chủ (Firebase, Supabase…) – phần còn lại giữ nguyên. */
+  const SUBJ = { toan: "Toán", tv: "Tiếng Việt" };
+  const Board = {
+    _all() { return store.get("board", {}); },
+    add(name, subject, grade, points) {
+      const all = this._all(); const k = `${subject}|${grade}`;
+      const row = (all[k] = all[k] || {})[name] = all[k][name] || { pts: 0, rounds: 0, best: 0 };
+      row.pts += points; row.rounds += 1; row.best = Math.max(row.best, points);
+      store.set("board", all);
+      return Promise.resolve();
+    },
+    list(subject, grade) {
+      const rows = this._all()[`${subject}|${grade}`] || {};
+      return Promise.resolve(Object.entries(rows).map(([name, r]) => ({ name, ...r })).sort((a, b) => b.pts - a.pts || b.best - a.best));
+    },
+    players() { const set = new Set(); for (const rows of Object.values(this._all())) Object.keys(rows).forEach((n) => set.add(n)); store.get("players", []).forEach((n) => set.add(n)); return [...set]; }
+  };
 
   /* ---------- Âm thanh & giọng đọc ---------- */
   let actx;
@@ -48,13 +70,13 @@
   }
   // Xoay vòng: ưu tiên câu chưa chơi; khi đã chơi hết thì bắt đầu vòng mới
   function pickFresh(key, list, n, idOf) {
-    const all = store.get("seen", {});
+    const all = pstore.get("seen", {});
     const seen = new Set(all[key] || []);
     const fresh = list.filter((x) => !seen.has(idOf(x)));
     let picked;
     if (fresh.length >= n) { picked = shuffle(fresh).slice(0, n); picked.forEach((x) => seen.add(idOf(x))); all[key] = [...seen]; }
     else { const fill = shuffle(list.filter((x) => seen.has(idOf(x)))).slice(0, n - fresh.length); picked = shuffle([...fresh, ...fill]); all[key] = fill.map(idOf); }
-    store.set("seen", all);
+    pstore.set("seen", all);
     return picked;
   }
 
@@ -93,18 +115,64 @@
 
   /* ---------- Sao & tiến độ ---------- */
   const starsKey = (m, g) => `${m}|${g}`;
-  function starsOf(m, g) { return store.get("stars", {})[starsKey(m, g)] || 0; }
-  function totalStars() { return Object.values(store.get("stars", {})).reduce((a, b) => a + b, 0); }
+  function starsOf(m, g) { return pstore.get("stars", {})[starsKey(m, g)] || 0; }
+  function totalStars() { return Object.values(pstore.get("stars", {})).reduce((a, b) => a + b, 0); }
   const starStr = (n, max = 3) => "★".repeat(n) + "☆".repeat(max - n);
 
   /* ---------- MÀN HÌNH CHÍNH ---------- */
+  /* ---------- NHẬP TÊN ---------- */
+  function nameScreen() {
+    stopTimer();
+    const known = Board.players();
+    app.innerHTML = `<section class="welcome">
+      <div class="w-logo">🦉</div>
+      <h1>Bé Vui Học</h1>
+      <p>Chào bé! Bé tên là gì nhỉ?</p>
+      <form id="nf"><input id="nm" maxlength="24" autocomplete="off" placeholder="Nhập tên của bé" value="${esc(S.player)}" aria-label="Tên người chơi">
+      <div class="w-grade">${[1, 2, 3, 4, 5].map((g) => `<button type="button" class="chip ${g === S.grade ? "on" : ""}" data-wg="${g}">Lớp ${g}</button>`).join("")}</div>
+      <button class="btn primary big-btn" type="submit">Bắt đầu chơi ➜</button></form>
+      ${known.length ? `<p class="w-or">Hoặc chọn tên đã có:</p><div class="w-known">${known.map((n) => `<button class="tok" data-pn="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
+    </section>`;
+    let g = S.grade;
+    app.querySelectorAll("[data-wg]").forEach((b) => b.onclick = () => { g = +b.dataset.wg; app.querySelectorAll("[data-wg]").forEach((x) => x.classList.toggle("on", x === b)); sfx.tap(); });
+    const go = (name) => {
+      name = name.trim().replace(/\s+/g, " "); if (!name) { document.getElementById("nm").focus(); return; }
+      S.player = name; store.set("player", name); S.grade = g; store.set("grade", g);
+      const ps = store.get("players", []); if (!ps.includes(name)) { ps.push(name); store.set("players", ps); }
+      sfx.ok(); home();
+    };
+    document.getElementById("nf").onsubmit = (e) => { e.preventDefault(); go(document.getElementById("nm").value); };
+    app.querySelectorAll("[data-pn]").forEach((b) => b.onclick = () => go(b.dataset.pn));
+  }
+
+  /* ---------- BẢNG XẾP HẠNG ---------- */
+  function rankScreen(subject = S.subject, grade = S.grade) {
+    stopTimer();
+    app.innerHTML = `<header class="play-top"><button class="icon-btn" id="back" aria-label="Quay lại">←</button><h2 class="rank-title">🏆 Bảng xếp hạng</h2></header>
+      <nav class="tabs">${Object.entries(SUBJ).map(([k, v]) => `<button data-rs="${k}" class="${k === subject ? "on" : ""}">${k === "toan" ? "🔢" : "📚"} ${v}</button>`).join("")}</nav>
+      <section class="grades">${[1, 2, 3, 4, 5].map((g) => `<button class="chip ${g === grade ? "on" : ""}" data-rg="${g}">Lớp ${g}</button>`).join("")}</section>
+      <section class="board" id="board"><p class="empty">Đang tải…</p></section>
+      <p class="foot">Điểm mỗi lượt = số câu đúng × 10 + số sao × 5. Bảng cộng dồn điểm các lượt chơi.</p>`;
+    document.getElementById("back").onclick = home;
+    app.querySelectorAll("[data-rs]").forEach((b) => b.onclick = () => rankScreen(b.dataset.rs, grade));
+    app.querySelectorAll("[data-rg]").forEach((b) => b.onclick = () => rankScreen(subject, +b.dataset.rg));
+    Board.list(subject, grade).then((rows) => {
+      const el = document.getElementById("board"); if (!el) return;
+      const medal = ["🥇", "🥈", "🥉"];
+      el.innerHTML = rows.length ? `<ol class="rank">${rows.map((r, i) => `<li class="${r.name === S.player ? "me" : ""}"><span class="rk">${medal[i] || i + 1}</span><span class="rn">${esc(r.name)}</span><span class="rp">${r.pts} điểm<small>${r.rounds} lượt</small></span></li>`).join("")}</ol>`
+        : `<p class="empty">Chưa có ai chơi ${SUBJ[subject]} lớp ${grade}. Bé hãy là người đầu tiên nhé!</p>`;
+    }).catch(() => { const el = document.getElementById("board"); if (el) el.innerHTML = `<p class="empty">Không tải được bảng xếp hạng.</p>`; });
+  }
+
   function home() {
     stopTimer();
+    if (!S.player) return nameScreen();
     const modes = MODES.filter((m) => m.subject === S.subject && available(m, S.grade));
     app.innerHTML = `
       <header class="top">
-        <div class="brand"><span class="logo">🦉</span> Bé Vui Học</div>
-        <div class="top-right"><span class="total">⭐ ${totalStars()}</span>
+        <div class="brand"><span class="logo">🦉</span><span class="bt">Bé Vui Học</span></div>
+        <div class="top-right"><button class="total" id="who" aria-label="Đổi người chơi">👤 ${esc(S.player)} · ⭐ ${totalStars()}</button>
+        <button class="icon-btn" id="rank" aria-label="Bảng xếp hạng">🏆</button>
         <button class="icon-btn" id="mute" aria-label="Âm thanh">${S.muted ? "🔇" : "🔊"}</button></div>
       </header>
       <section class="grades" role="tablist">${[1, 2, 3, 4, 5].map((g) => `<button class="chip ${g === S.grade ? "on" : ""}" data-g="${g}">Lớp ${g}</button>`).join("")}</section>
@@ -124,6 +192,8 @@
     app.querySelectorAll("[data-g]").forEach((b) => b.onclick = () => { S.grade = +b.dataset.g; store.set("grade", S.grade); sfx.tap(); home(); });
     app.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { S.subject = b.dataset.s; store.set("subject", S.subject); sfx.tap(); home(); });
     app.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => start(MODES.find((m) => m.id === b.dataset.m)));
+    document.getElementById("who").onclick = nameScreen;
+    document.getElementById("rank").onclick = () => rankScreen();
     document.getElementById("mute").onclick = () => { S.muted = !S.muted; store.set("muted", S.muted); home(); };
   }
 
@@ -234,7 +304,7 @@
     const slots = document.getElementById("slots"), tokens = document.getElementById("tokens"), check = document.getElementById("check");
     const isSentence = !q.j;
     // Ô đầu câu bị viết thường trong kho để không lộ đáp án; khi xếp, ô đứng đầu tự viết hoa
-    const plain = (x) => (isSentence && x.i === 0 ? x.t.charAt(0).toLowerCase() + x.t.slice(1) : x.t);
+    const plain = (x) => (isSentence && x.i === 0 && !/\s\p{Lu}/u.test(x.t) ? x.t.charAt(0).toLowerCase() + x.t.slice(1) : x.t);
     const show = (x, k) => (isSentence && k === 0 ? x.t.charAt(0).toUpperCase() + x.t.slice(1) : plain(x));
     function draw() {
       slots.innerHTML = picked.length ? picked.map((x, k) => `<button class="tok in" data-k="${k}">${esc(show(x, k))}</button>`).join("") + (isSentence && !pool.length ? "<span class='dot'>.</span>" : "") : `<span class="hint">Chạm vào các ô bên dưới theo đúng thứ tự</span>`;
@@ -316,9 +386,11 @@
     let stars;
     if (m.timed) stars = G.correct >= 15 ? 3 : G.correct >= 10 ? 2 : G.correct >= 5 ? 1 : 0;
     else { const r = G.total ? G.correct / G.total : 0; stars = r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; }
-    const all = store.get("stars", {}); const k = starsKey(m.id, S.grade);
+    const all = pstore.get("stars", {}); const k = starsKey(m.id, S.grade);
     const newBest = stars > (all[k] || 0);
-    if (newBest) { all[k] = stars; store.set("stars", all); }
+    if (newBest) { all[k] = stars; pstore.set("stars", all); }
+    const points = G.correct * 10 + stars * 5;
+    Board.add(S.player, m.subject, S.grade, points).catch(() => {});
     if (stars >= 2) { sfx.win(); confetti(); }
     const title = stars === 3 ? "Xuất sắc!" : stars === 2 ? "Giỏi lắm!" : stars === 1 ? "Khá lắm!" : "Cố gắng thêm nhé!";
     app.innerHTML = `<section class="result">
@@ -328,9 +400,11 @@
       <p class="r-score">${m.timed ? `Em trả lời đúng <b>${G.correct}</b> câu trong ${m.timed} giây` : `Đúng <b>${G.correct}</b> / ${G.total} câu`}</p>
       ${G.best >= 3 ? `<p>🔥 Chuỗi đúng dài nhất: ${G.best}</p>` : ""}
       ${newBest && stars ? `<p class="newbest">🏅 Kỉ lục mới!</p>` : ""}
-      <div class="r-btns"><button class="btn primary" id="again">🔁 Chơi lại</button><button class="btn" id="home">🏠 Trang chủ</button></div>
+      <p class="r-points">+${points} điểm cho <b>${esc(S.player)}</b> · ${SUBJ[m.subject]} lớp ${S.grade}</p>
+      <div class="r-btns"><button class="btn primary" id="again">🔁 Chơi lại</button><button class="btn" id="rk">🏆 Xếp hạng</button><button class="btn" id="home">🏠 Trang chủ</button></div>
     </section>`;
     document.getElementById("again").onclick = () => start(m);
+    document.getElementById("rk").onclick = () => rankScreen(m.subject, S.grade);
     document.getElementById("home").onclick = home;
   }
 
